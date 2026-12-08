@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#111111">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Budget Track — Driver Grab</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>
+tailwind.config={theme:{extend:{fontFamily:{sans:['Inter','sans-serif']},colors:{grab:{DEFAULT:'#00B14F',dark:'#009140'}}}}}
+</script>
+<style>
+body{-webkit-tap-highlight-color:transparent}
+.hide-scrollbar::-webkit-scrollbar{display:none}.hide-scrollbar{scrollbar-width:none}
+input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.dark body{background:#111!important}
+.dark .card{background:#1c1c1c!important;border-color:#2a2a2a!important;color:#fff!important}
+.dark .muted{color:#a3a3a3!important}
+.dark .input{background:#262626!important;border-color:#333!important;color:#fff!important}
+.dark .subtle{background:#262626!important}
+.dark .chip{border-color:#333!important;color:#ddd!important}
+.bar{transition:all .2s}
+.bar.dim{opacity:.35}
+.tooltip{position:absolute;transform:translate(-50%,-100%);top:-10px;left:50%;white-space:nowrap;background:#3a3a3a;color:#fff;font-size:11px;font-weight:700;padding:5px 10px;border-radius:999px;z-index:10}
+.dark .tooltip{background:#fff;color:#111}
+
+/* MODE TERANG: garis kolom ditebelin biar sejelas dark mode */
+.border-gray-100{border-color:#D9D9D9!important}
+.divide-gray-100>*{border-color:#D9D9D9!important}
+.card{border-color:#D9D9D9!important}
+
+/* DARK MODE - yang dilingkari di screenshot */
+/* Header: sebelumnya bg-white/90 ga ke-override, jadi header tetap terang tapi teks jadi putih -> ilang */
+.dark header{background:#1A1A1A!important;border-color:#2A2A2A!important}
+.dark header h1{color:#fff!important}
+.dark header p{color:#A3A3A3!important}
+.dark .bg-white\/90{background:#1A1A1A!important}
+.dark #themeBtn{background:#262626!important;border-color:#333!important}
+/* Panah < > bulan: sebelumnya bg-gray-100 tetap terang tapi teks putih -> ilang */
+.dark .bg-gray-100{background:#2A2A2A!important;color:#fff!important}
+/* Input & box abu: background gelap + teks putih, jangan cuma teksnya */
+.dark .bg-gray-50{background:#262626!important;color:#F5F5F5!important}
+/* Teks utama yang gelap di card gelap */
+.dark #labaBersih{color:#fff!important}
+.dark #statTotal{color:#fff!important}
+.dark #statAvgGrab{color:#fff!important}
+.dark .text-gray-800,.dark .text-gray-900{color:#F5F5F5!important}
+.dark .text-gray-500,.dark .text-gray-400{color:#A3A3A3!important}
+.dark #statDetail{color:#F5F5F5!important}
+/* Garis kolom di dark mode tetap jelas */
+.dark .border-gray-100{border-color:#3A3A3A!important}
+.dark .divide-gray-100>*{border-color:#3A3A3A!important}
+.dark .card{border-color:#2A2A2A!important}
+</style>
+</head>
+<body class="bg-[#fafafa] text-gray-800 font-sans pb-28">
+<header class="sticky top-0 z-40 bg-white/90 backdrop-blur border-b border-gray-100">
+<div class="max-w-md mx-auto px-4 py-3 flex items-center justify-between">
+<div><h1 class="font-extrabold text-xl leading-none">Budget</h1><p id="todayLabel" class="text-[11px] text-gray-500 mt-1"></p></div>
+<div class="flex gap-2">
+<button id="themeBtn" onclick="toggleTheme()" class="w-10 h-10 rounded-full border border-gray-200 flex items-center justify-center text-lg">🌙</button>
+<button onclick="resetMonth()" class="h-10 px-4 rounded-full border border-red-200 text-red-600 font-bold text-sm">Reset</button>
+</div>
+</div>
+</header>
+
+<main class="max-w-md mx-auto px-4 pt-4 space-y-4">
+<!-- Bulan -->
+<div class="flex items-center justify-center gap-2 bg-white card rounded-full border border-gray-100 px-2 py-2">
+<button onclick="changeMonth(-1)" class="w-9 h-9 rounded-full bg-gray-100 font-bold">‹</button>
+<div class="flex-1 text-center"><span id="monthLabel" class="font-bold"></span><p id="monthSub" class="text-[11px] text-gray-500"></p></div>
+<button onclick="changeMonth(1)" class="w-9 h-9 rounded-full bg-gray-100 font-bold">›</button>
+</div>
+
+<!-- Dashboard -->
+<div class="bg-white card rounded-[20px] border border-gray-100 p-5">
+<div class="flex justify-between items-center"><span class="text-[11px] font-bold tracking-wider text-gray-500">LABA BERSIH • <span id="dashMonth"></span></span><span id="statusBadge" class="text-[11px] px-2.5 py-1 rounded-full font-bold bg-green-100 text-green-700">UNTUNG</span></div>
+<h2 id="labaBersih" class="text-[34px] font-extrabold leading-tight mt-2">Rp 0</h2>
+<div class="grid grid-cols-2 divide-x divide-gray-100 border-y border-gray-100 py-3 mt-3">
+<div class="pr-3"><p class="text-[11px] text-gray-500 muted">Hari Kerja</p><p id="statKerja" class="font-bold text-lg">0</p></div>
+<div class="pl-3"><p class="text-[11px] text-gray-500 muted">Rata-rata</p><p id="statRata" class="font-bold text-lg">Rp 0</p></div>
+</div>
+<div id="dashDetail" class="text-sm mt-3 space-y-2"></div>
+</div>
+
+<!-- Rekap -->
+<div class="bg-white card rounded-[20px] border border-gray-100 p-5">
+<h3 class="font-bold text-lg">Rekap Bulanan</h3><p id="rekapMonth" class="text-[12px] text-gray-500 muted"></p>
+<div class="grid grid-cols-2 divide-x divide-gray-100 border-y border-gray-100 py-3 mt-3">
+<div class="pr-3"><p class="text-[11px] text-gray-500 muted">Hari Kerja</p><p id="rekapKerja" class="font-bold text-lg">0</p></div>
+<div class="pl-3"><p class="text-[11px] text-gray-500 muted">Total Hari Apply</p><p id="rekapApply" class="font-bold text-lg">0</p></div>
+</div>
+<div id="rekapDetail" class="text-sm mt-3 space-y-2"></div>
+</div>
+
+<!-- Statistik -->
+<div class="bg-white card rounded-[20px] border border-gray-100 p-5">
+<div class="flex items-center justify-between"><h3 class="font-bold text-lg">Statistik</h3>
+<div class="flex bg-gray-100 subtle rounded-full p-1"><button id="tabHarian" onclick="setStatMode('harian')" class="px-3 py-1.5 rounded-full text-xs font-bold bg-black text-white">Harian</button><button id="tabMingguan" onclick="setStatMode('mingguan')" class="px-3 py-1.5 rounded-full text-xs font-bold">Mingguan</button></div>
+</div>
+<div id="weekChips" class="flex gap-2 overflow-x-auto hide-scrollbar mt-4 hidden"></div>
+<p class="text-[11px] text-gray-500 muted mt-3">Total pendapatan bersih</p>
+<p id="statTotal" class="font-extrabold text-2xl">Rp 0</p>
+<p id="statHint" class="text-[11px] text-gray-500 muted mt-1">Pencet bar hijau untuk lihat angkanya</p>
+<div id="chart" class="mt-4"></div>
+<div id="statDetail" class="mt-4 text-sm bg-gray-50 subtle rounded-xl p-3"></div>
+<p class="text-[11px] text-gray-500 muted mt-3">Rata-rata Grab / Hari • <span id="statAvgGrab" class="font-bold text-gray-800">Rp 0</span></p>
+<div id="weekList" class="mt-3 space-y-2"></div>
+</div>
+
+<!-- Harian -->
+<div>
+<h3 class="font-bold text-lg px-1">Harian — <span id="dailyMonth"></span></h3>
+<p id="harianInfo" class="text-[11px] text-gray-500 px-1 mt-1"></p>
+<div id="dailyList" class="space-y-3 mt-3"></div>
+</div>
+
+<!-- Backup -->
+<div class="bg-white card rounded-[20px] border border-gray-100 p-4">
+<h3 class="font-bold text-sm">Backup</h3><p class="text-[11px] text-gray-500 muted">Export dulu sebelum ganti HP / hapus cache.</p>
+<div class="grid grid-cols-2 gap-2 mt-3">
+<button onclick="openExport()" class="h-11 rounded-full bg-black text-white font-bold text-sm">Export</button>
+<button onclick="openImport()" class="h-11 rounded-full border border-gray-200 font-bold text-sm">Import</button>
+</div>
+</div>
+<div class="text-center text-[11px] text-gray-400 pb-4">Budget Track • Offline • Tanpa server</div>
+</main>
+
+<button onclick="goToday()" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 bg-black text-white font-bold text-sm px-5 py-3 rounded-full shadow-lg">Hari Ini • <span id="todayChip"></span></button>
+
+<!-- Modal Export -->
+<div id="exportModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4">
+<div class="bg-white card w-full max-w-md rounded-[20px] p-5 max-h-[85vh] overflow-auto">
+<div class="flex justify-between"><h3 class="font-bold">Export Backup</h3><button onclick="closeModal('exportModal')" class="w-8 h-8 rounded-full border">✕</button></div>
+<p class="text-[12px] text-gray-500 muted mt-1">Kalau download ke-block, pakai Salin JSON lalu paste ke catatan / WA.</p>
+<textarea id="exportText" readonly class="input w-full h-44 mt-3 bg-gray-50 border rounded-xl p-3 text-[11px] font-mono"></textarea>
+<div class="grid grid-cols-2 gap-2 mt-3"><button onclick="copyExport()" class="h-11 rounded-full bg-black text-white font-bold text-sm">Salin JSON</button><button onclick="downloadExport()" class="h-11 rounded-full border font-bold text-sm">Download File</button></div>
+<p id="exportMsg" class="text-[12px] text-green-600 font-bold mt-2"></p>
+</div></div>
+
+<!-- Modal Import -->
+<div id="importModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4">
+<div class="bg-white card w-full max-w-md rounded-[20px] p-5 max-h-[85vh] overflow-auto">
+<div class="flex justify-between"><h3 class="font-bold">Import Backup</h3><button onclick="closeModal('importModal')" class="w-8 h-8 rounded-full border">✕</button></div>
+<p class="text-[12px] text-gray-500 muted mt-1">Paste JSON di bawah atau pilih file .json</p>
+<textarea id="importText" placeholder="Paste JSON backup di sini..." class="input w-full h-36 mt-3 bg-gray-50 border rounded-xl p-3 text-[11px] font-mono"></textarea>
+<label class="block mt-2 h-11 rounded-full border flex items-center justify-center font-bold text-sm cursor-pointer">Pilih File .json<input type="file" id="importFile" accept=".json,application/json" class="hidden" onchange="readImportFile(event)"></label>
+<p id="importInfo" class="text-[12px] text-gray-500 mt-2"></p>
+<div class="grid grid-cols-2 gap-2 mt-3"><button onclick="doImport()" class="h-11 rounded-full bg-black text-white font-bold text-sm">Ya, timpa</button><button onclick="closeModal('importModal')" class="h-11 rounded-full border font-bold text-sm">Batal</button></div>
+<p id="importMsg" class="text-[12px] font-bold mt-2"></p>
+</div></div>
+
+<div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-[60] bg-black text-white text-sm font-bold px-4 py-2.5 rounded-full shadow-lg"></div>
+
+<script>
+const TARIF_KWH=2466, SEWA=59000;
+let db={}; try{ db=JSON.parse(localStorage.getItem('grabBudget')||'{}')||{}; }catch(e){ db={}; }
+let now=new Date(); let curM=now.getMonth(), curY=now.getFullYear();
+let statMode='harian', selectedWeekIdx=0, selectedBar=null, selectedDayForStat=null;
+let pendingImport=null;
+
+function formatRp(n){ return new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',minimumFractionDigits:0}).format(n||0); }
+function parseNum(v){ if(!v) return 0; return parseFloat(String(v).replace(',','.'))||0; }
+function daysInMonth(y,m){ return new Date(y,m+1,0).getDate(); }
+function monthName(m){ return new Date(2000,m).toLocaleString('id-ID',{month:'long'}); }
+function shortMonth(m){ return new Date(2000,m).toLocaleString('id-ID',{month:'short'}); }
+function dayName(y,m,d){ return new Date(y,m,d).toLocaleString('id-ID',{weekday:'long'}); }
+function shortDate(d){ return d.getDate()+' '+shortMonth(d.getMonth()); }
+function keyFor(y,m){ return y+'-'+m; }
+function getData(y,m,d){
+  let k=keyFor(y,m);
+  if(!db[k]||!db[k][d]) return {grab:'',tip:'',makan:'',kwh:'',applied:false,isHoliday:(d===1||d===2),kerjaDiLibur:false};
+  let o=db[k][d]; if(o.isHoliday===undefined) o.isHoliday=(d===1||d===2); if(o.kerjaDiLibur===undefined) o.kerjaDiLibur=false; return o;
+}
+function saveDay(y,m,d,data){ let k=keyFor(y,m); if(!db[k]) db[k]={}; db[k][d]=data; try{ localStorage.setItem('grabBudget', JSON.stringify(db)); }catch(e){} }
+function isKerja(data){ if(!data.applied) return false; if(data.isHoliday) return !!data.kerjaDiLibur; return true; }
+function sewaFor(data){ if(data.isHoliday) return 0; return SEWA; }
+function labaFor(data){ let g=parseNum(data.grab), t=parseNum(data.tip), mk=parseNum(data.makan), kw=parseNum(data.kwh); return (g+t)-(sewaFor(data)+mk+kw*TARIF_KWH); }
+function showToast(msg){ let el=document.getElementById('toast'); el.textContent=msg; el.classList.remove('hidden'); setTimeout(()=>el.classList.add('hidden'),2200); }
+function toggleTheme(){ let html=document.documentElement; let isDark=html.classList.toggle('dark'); document.getElementById('themeBtn').textContent=isDark?'☀️':'🌙'; try{ localStorage.setItem('budgetTheme', isDark?'dark':'light'); }catch(e){} }
+function applyTheme(){ let t='light'; try{ t=localStorage.getItem('budgetTheme')||'light'; }catch(e){} if(t==='dark'){ document.documentElement.classList.add('dark'); document.getElementById('themeBtn').textContent='☀️'; } }
+function changeMonth(delta){ curM+=delta; if(curM<0){curM=11;curY--;} if(curM>11){curM=0;curY++;} selectedWeekIdx=0; render(); }
+function resetMonth(){ if(!confirm('Yakin reset semua data bulan ini?')) return; delete db[keyFor(curY,curM)]; try{ localStorage.setItem('grabBudget', JSON.stringify(db)); }catch(e){} render(); showToast('Bulan ini direset'); }
+function goToday(){ let t=new Date(); if(curY!==t.getFullYear()||curM!==t.getMonth()){ curY=t.getFullYear(); curM=t.getMonth(); render(); } setTimeout(()=>{ let el=document.getElementById('day-'+t.getDate()); if(el){ el.scrollIntoView({behavior:'smooth',block:'center'}); el.style.outline='2px solid #00B14F'; setTimeout(()=>el.style.outline='',1200); let btn=el.querySelector('[data-expand]'); if(btn && el.dataset.open!=='1') btn.click(); } },80); }
+
+function calcMonth(y,m){
+  let totalGrab=0,totalTip=0,totalMakan=0,totalKwh=0,totalSewa=0,kerja=0,applied=0;
+  let dim=daysInMonth(y,m);
+  for(let d=1; d<=dim; d++){ let data=getData(y,m,d); if(data.applied){ applied++; if(isKerja(data)){ kerja++; totalGrab+=parseNum(data.grab); totalTip+=parseNum(data.tip); totalMakan+=parseNum(data.makan); totalKwh+=parseNum(data.kwh); totalSewa+=sewaFor(data); } } }
+  let pemasukan=totalGrab+totalTip, cas=totalKwh*TARIF_KWH, peng=totalSewa+totalMakan+cas, laba=pemasukan-peng, rata=kerja>0?laba/kerja:0, avgGrab=kerja>0?totalGrab/kerja:0;
+  return {totalGrab,totalTip,totalMakan,totalKwh,totalSewa,kerja,applied,pemasukan,cas,peng,laba,rata,avgGrab};
+}
+function row(label,val,bold){ return '<div class="flex justify-between py-1"><span class="text-gray-500 muted">'+label+'</span><span class="'+(bold?'font-bold':'')+'">'+val+'</span></div>'; }
+
+function getMonday(d){ let x=new Date(d.getFullYear(),d.getMonth(),d.getDate()); let day=(x.getDay()+6)%7; x.setDate(x.getDate()-day); return x; }
+function weeksForMonth(y,m){
+  let start=getMonday(new Date(y,m,1)); let last=new Date(y,m+1,0); let weeks=[]; let cur=new Date(start);
+  while(cur<=last){ let end=new Date(cur); end.setDate(end.getDate()+6); weeks.push({start:new Date(cur), end:new Date(end)}); cur.setDate(cur.getDate()+7); if(weeks.length>6) break; }
+  return weeks;
+}
+function setStatMode(mode){ statMode=mode; selectedBar=null; let a=document.getElementById('tabHarian'), b=document.getElementById('tabMingguan'); if(mode==='harian'){ a.className='px-3 py-1.5 rounded-full text-xs font-bold bg-black text-white'; b.className='px-3 py-1.5 rounded-full text-xs font-bold'; } else { b.className='px-3 py-1.5 rounded-full text-xs font-bold bg-black text-white'; a.className='px-3 py-1.5 rounded-full text-xs font-bold'; } renderStats(); }
+function selectWeek(i){ selectedWeekIdx=i; selectedBar=null; renderStats(); }
+
+function renderStats(){
+  let weeks=weeksForMonth(curY,curM);
+  let chips=document.getElementById('weekChips');
+  if(statMode==='mingguan'){ chips.classList.remove('hidden'); chips.innerHTML=weeks.map((w,i)=>'<button onclick="selectWeek('+i+')" class="whitespace-nowrap px-3 py-2 rounded-full text-xs font-bold '+(i===selectedWeekIdx?'bg-[#00B14F] text-white':'bg-gray-100 chip border')+'">Minggu '+(i+1)+' • '+shortDate(w.start)+' - '+shortDate(w.end)+'</button>').join(''); }
+  else { chips.classList.add('hidden'); }
+  let chart=document.getElementById('chart'), list=document.getElementById('weekList'), detail=document.getElementById('statDetail');
+  chart.innerHTML=''; list.innerHTML='';
+  if(statMode==='harian'){
+    let items=[]; let dim=daysInMonth(curY,curM);
+    for(let d=1; d<=dim; d++){ let data=getData(curY,curM,d); if(data.applied && isKerja(data)) items.push({d, data, laba:labaFor(data)}); }
+    let total=items.reduce((s,x)=>s+x.laba,0);
+    document.getElementById('statTotal').textContent=formatRp(total);
+    let avgGrab=items.length? items.reduce((s,x)=>s+parseNum(x.data.grab),0)/items.length : 0;
+    document.getElementById('statAvgGrab').textContent=formatRp(avgGrab);
+    if(items.length===0){ chart.innerHTML='<p class="text-sm text-gray-500">Isi & Apply hari dulu biar statistik muncul.</p>'; detail.textContent='Belum ada hari kerja yang di-Apply bulan ini.'; return; }
+    let max=Math.max(...items.map(x=>Math.abs(x.laba)),1);
+    chart.innerHTML='<div class="flex items-end gap-2 h-32">'+items.map((x,i)=>{ let h=Math.max(8, Math.abs(x.laba)/max*110); let col=x.laba>=0?'bg-[#00B14F]':'bg-red-500'; let sel=selectedBar===i?'':'dim'; return '<div class="flex-1 flex flex-col items-center justify-end h-full relative"><div class="relative w-full flex justify-end flex-col items-center">'+(selectedBar===i?'<div class="tooltip">'+formatRp(x.laba)+'</div>':'')+'<button onclick="selectBarHarian('+i+')" class="bar '+col+' '+sel+' w-full rounded-t-md" style="height:'+h+'px"></button></div><span class="text-[10px] text-gray-500 mt-1">'+x.d+'</span></div>'; }).join('')+'</div>';
+    if(selectedBar!==null && items[selectedBar]){ let x=items[selectedBar]; detail.innerHTML='<b>'+dayName(curY,curM,x.d)+', '+x.d+' '+monthName(curM)+' '+curY+'</b><br>Grab '+formatRp(parseNum(x.data.grab))+' + Tip '+formatRp(parseNum(x.data.tip))+' - Sewa '+formatRp(sewaFor(x.data))+' - Makan '+formatRp(parseNum(x.data.makan))+' - Cas '+formatRp(parseNum(x.data.kwh)*TARIF_KWH)+' = <b>'+formatRp(x.laba)+'</b>'; }
+    else { detail.innerHTML='Pencet salah satu bar untuk lihat rincian hari itu.'; }
+  } else {
+    if(selectedWeekIdx>=weeks.length) selectedWeekIdx=0;
+    let w=weeks[selectedWeekIdx];
+    let dates=[]; for(let i=0;i<7;i++){ let d=new Date(w.start); d.setDate(d.getDate()+i); dates.push(d); }
+    let items=dates.map(dt=>{ let data=getData(dt.getFullYear(),dt.getMonth(),dt.getDate()); let kerja=isKerja(data); return {dt, data, laba: (data.applied && kerja)?labaFor(data):0, has: data.applied && kerja}; });
+    let total=items.reduce((s,x)=>s+x.laba,0);
+    document.getElementById('statTotal').textContent=formatRp(total);
+    let kerjaItems=items.filter(x=>x.has); let avgGrab=kerjaItems.length? kerjaItems.reduce((s,x)=>s+parseNum(x.data.grab),0)/kerjaItems.length : 0;
+    document.getElementById('statAvgGrab').textContent=formatRp(avgGrab);
+    let max=Math.max(...items.map(x=>Math.abs(x.laba)),1);
+    let labels=['Sen','Sel','Rab','Kam','Jum','Sab','Min'];
+    chart.innerHTML='<div class="flex items-end gap-2 h-32">'+items.map((x,i)=>{ let h=x.has? Math.max(10, Math.abs(x.laba)/max*110) : 6; let col=!x.has?'bg-gray-200':(x.laba>=0?'bg-[#00B14F]':'bg-red-500'); let sel=(selectedBar===i)?'':'dim'; let isToday = x.dt.getDate()===new Date().getDate() && x.dt.getMonth()===new Date().getMonth() && x.dt.getFullYear()===new Date().getFullYear(); return '<div class="flex-1 flex flex-col items-center justify-end h-full"><div class="relative w-full flex flex-col items-center justify-end">'+(selectedBar===i?'<div class="tooltip">'+(x.has?formatRp(x.laba):'Belum isi')+'</div>':'')+'<button onclick="selectBarWeek('+i+')" class="bar '+col+' '+sel+' w-full rounded-t-md '+(isToday?'ring-2 ring-black':'')+'" style="height:'+h+'px"></button></div><span class="text-[10px] font-bold mt-1">'+labels[i]+'</span><span class="text-[10px] text-gray-500">'+x.dt.getDate()+'</span></div>'; }).join('')+'</div>';
+    if(selectedBar!==null && items[selectedBar]){ let x=items[selectedBar]; let dt=x.dt; detail.innerHTML='<b>'+dt.toLocaleString('id-ID',{weekday:'long'})+', '+dt.getDate()+' '+monthName(dt.getMonth())+' '+dt.getFullYear()+'</b><br>'+(x.has? 'Grab '+formatRp(parseNum(x.data.grab))+' + Tip '+formatRp(parseNum(x.data.tip))+' - Sewa '+formatRp(sewaFor(x.data))+' - Makan '+formatRp(parseNum(x.data.makan))+' - Cas '+formatRp(parseNum(x.data.kwh)*TARIF_KWH)+' = <b>'+formatRp(x.laba)+'</b>' : 'Belum ada data Apply di hari ini.'); }
+    else { detail.innerHTML='Pencet bar Sen - Min untuk lihat rincian. Total minggu ini '+formatRp(total)+'.'; }
+    list.innerHTML=items.map((x,i)=>{ let dt=x.dt; let label=dt.toLocaleString('id-ID',{weekday:'long'})+', '+dt.getDate()+' '+monthName(dt.getMonth()); let status=x.has?'Sudah Apply':'Belum Apply'; return '<button onclick="jumpToDay('+dt.getFullYear()+','+dt.getMonth()+','+dt.getDate()+')" class="w-full flex justify-between items-center bg-gray-50 subtle rounded-xl px-3 py-2.5 text-left"><span><span class="font-bold text-sm block">'+label+'</span><span class="text-[11px] text-gray-500">'+status+'</span></span><span class="font-bold text-sm">'+formatRp(x.laba)+' ›</span></button>'; }).join('');
+  }
+}
+function selectBarHarian(i){ selectedBar=(selectedBar===i?null:i); renderStats(); }
+function selectBarWeek(i){ selectedBar=(selectedBar===i?null:i); renderStats(); }
+function jumpToDay(y,m,d){ curY=y; curM=m; render(); setTimeout(()=>{ let el=document.getElementById('day-'+d); if(el){ el.scrollIntoView({behavior:'smooth',block:'center'}); let btn=el.querySelector('[data-expand]'); if(btn && el.dataset.open!=='1') btn.click(); } },80); }
+
+function render(){
+  let t=new Date();
+  document.getElementById('todayLabel').textContent=t.toLocaleString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  document.getElementById('todayChip').textContent=t.getDate()+' '+shortMonth(t.getMonth());
+  document.getElementById('monthLabel').textContent=monthName(curM)+' '+curY;
+  document.getElementById('monthSub').textContent=daysInMonth(curY,curM)+' hari • Libur tgl 1 & 2';
+  document.getElementById('dashMonth').textContent=monthName(curM)+' '+curY;
+  document.getElementById('dailyMonth').textContent=monthName(curM)+' '+curY;
+  document.getElementById('rekapMonth').textContent=monthName(curM)+' '+curY;
+  let c=calcMonth(curY,curM);
+  document.getElementById('labaBersih').textContent=formatRp(c.laba);
+  document.getElementById('labaBersih').className='text-[34px] font-extrabold leading-tight mt-2 '+(c.laba<0?'text-red-600':'text-gray-900');
+  let badge=document.getElementById('statusBadge'); if(c.laba<0){ badge.textContent='RUGI'; badge.className='text-[11px] px-2.5 py-1 rounded-full font-bold bg-red-100 text-red-700'; } else if(c.applied===0){ badge.textContent='BELUM ADA DATA'; badge.className='text-[11px] px-2.5 py-1 rounded-full font-bold bg-gray-100 text-gray-600'; } else { badge.textContent='UNTUNG'; badge.className='text-[11px] px-2.5 py-1 rounded-full font-bold bg-green-100 text-green-700'; }
+  document.getElementById('statKerja').textContent=c.kerja;
+  document.getElementById('statRata').textContent=formatRp(c.rata);
+  document.getElementById('dashDetail').innerHTML=row('Pemasukan',formatRp(c.pemasukan))+row('Grab',formatRp(c.totalGrab))+row('Tip',formatRp(c.totalTip))+row('Sewa',formatRp(c.totalSewa))+row('Makan',formatRp(c.totalMakan))+row('Cas',formatRp(c.cas)+' • '+c.totalKwh+' kWh')+row('Pengeluaran',formatRp(c.peng),true);
+  document.getElementById('rekapKerja').textContent=c.kerja;
+  document.getElementById('rekapApply').textContent=c.applied;
+  document.getElementById('rekapDetail').innerHTML=row('Total Pemasukan',formatRp(c.pemasukan))+row('Total Pengeluaran',formatRp(c.peng))+row('Laba Bersih',formatRp(c.laba),true)+row('Total Grab',formatRp(c.totalGrab))+row('Total Tip',formatRp(c.totalTip))+row('Total Makan',formatRp(c.totalMakan))+row('Total Cas',formatRp(c.cas)+' • '+c.totalKwh+' kWh');
+  document.getElementById('harianInfo').textContent=c.applied+' hari sudah di-Apply. Dashboard hanya hitung hari kerja yang sudah di-Apply.';
+  // auto select week containing today if same month
+  if(curY===t.getFullYear() && curM===t.getMonth() && statMode==='mingguan'){ let weeks=weeksForMonth(curY,curM); for(let i=0;i<weeks.length;i++){ if(t>=weeks[i].start && t<=weeks[i].end){ selectedWeekIdx=i; break; } } }
+  renderStats();
+  renderDaily();
+}
+function renderDaily(){
+  let list=document.getElementById('dailyList'); list.innerHTML='';
+  let dim=daysInMonth(curY,curM); let t=new Date();
+  for(let d=1; d<=dim; d++){
+    let data=getData(curY,curM,d); let isToday=(curY===t.getFullYear()&&curM===t.getMonth()&&d===t.getDate());
+    let laba=labaFor(data); let hasAny=parseNum(data.grab)||parseNum(data.tip)||parseNum(data.makan)||parseNum(data.kwh);
+    let preview = data.applied? formatRp(laba) : (hasAny? formatRp(laba)+' • draft' : 'Belum isi');
+    let card=document.createElement('div'); card.id='day-'+d; card.dataset.open=isToday?'1':'0'; card.className='bg-white card rounded-[18px] border '+(isToday?'border-black ring-1 ring-black':'border-gray-100')+' overflow-hidden';
+    card.innerHTML='<button data-expand onclick="toggleCard('+d+')" class="w-full flex justify-between items-center px-4 py-3 text-left"><span><span class="font-bold block">'+d+' Des <span class="font-normal text-[11px] text-gray-500">'+''+'</span></span><span class="text-[11px] text-gray-500">'+dayName(curY,curM,d)+' '+(isToday?'• HARI INI':'')+'</span></span><span class="flex items-center gap-2"><span class="text-sm font-bold '+(laba<0?'text-red-600':'')+'">'+preview+'</span><span class="w-2.5 h-2.5 rounded-full '+(data.applied?'bg-[#00B14F]':'bg-gray-300')+'"></span><span>⌄</span></span></button><div class="body '+(isToday?'':'hidden')+' px-4 pb-4">'+(data.isHoliday?'<div class="flex gap-2 mb-3"><button onclick="setLibur('+d+',false)" class="flex-1 h-9 rounded-full text-xs font-bold '+(data.kerjaDiLibur?'bg-black text-white':'bg-gray-100')+'">Narik hari ini</button><button onclick="setLibur('+d+',true)" class="flex-1 h-9 rounded-full text-xs font-bold '+(!data.kerjaDiLibur?'bg-black text-white':'bg-gray-100')+'">Libur</button></div><p class="text-[11px] text-gray-500 mb-3">Tanggal libur: sewa tetap Rp 0. Kalau pilih Narik, tetap kehitung Hari Kerja saat Apply.</p>':'')+'<div class="grid grid-cols-2 gap-3"><div><label class="text-[11px] text-gray-500">Pendapatan Grab</label><input oninput="updateDraft('+d+',\'grab\',this.value)" value="'+data.grab+'" inputmode="numeric" placeholder="0" class="input w-full bg-gray-50 border rounded-xl px-3 py-2.5 text-sm font-bold mt-1"></div><div><label class="text-[11px] text-gray-500">Tip</label><input oninput="updateDraft('+d+',\'tip\',this.value)" value="'+data.tip+'" inputmode="numeric" placeholder="0" class="input w-full bg-gray-50 border rounded-xl px-3 py-2.5 text-sm font-bold mt-1"></div><div><label class="text-[11px] text-gray-500">Biaya Makan</label><input oninput="updateDraft('+d+',\'makan\',this.value)" value="'+data.makan+'" inputmode="numeric" placeholder="0" class="input w-full bg-gray-50 border rounded-xl px-3 py-2.5 text-sm font-bold mt-1"></div><div><label class="text-[11px] text-gray-500">Cas (kWh)</label><input oninput="updateDraft('+d+',\'kwh\',this.value)" value="'+data.kwh+'" inputmode="decimal" placeholder="0" class="input w-full bg-gray-50 border rounded-xl px-3 py-2.5 text-sm font-bold mt-1"></div></div><div class="bg-gray-50 subtle rounded-xl p-3 text-xs mt-3 space-y-1"><div class="flex justify-between"><span>Biaya Cas</span><span>'+formatRp(parseNum(data.kwh)*TARIF_KWH)+'</span></div><div class="flex justify-between"><span>Sewa</span><span>'+formatRp(sewaFor(data))+' '+(data.isHoliday?'(libur, tetap 0)':'')+'</span></div><div class="flex justify-between font-bold pt-1 border-t"><span>Preview</span><span>'+formatRp(laba)+'</span></div></div><button onclick="toggleApply('+d+')" class="w-full h-11 rounded-full font-bold text-sm mt-3 '+(data.applied?'border border-red-200 text-red-600':'bg-black text-white')+'">'+(data.applied?'Batalkan Apply':'Simpan ke Dashboard')+'</button></div>';
+    // fix date label
+    let titleEl=card.querySelector('span.font-bold'); if(titleEl) titleEl.firstChild.textContent=d+' '+shortMonth(curM)+' ';
+    list.appendChild(card);
+  }
+}
+function toggleCard(d){ let el=document.getElementById('day-'+d); let body=el.querySelector('.body'); let open=el.dataset.open==='1'; el.dataset.open=open?'0':'1'; body.classList.toggle('hidden', open); }
+function setLibur(d,isLibur){ let data=getData(curY,curM,d); data.kerjaDiLibur=!isLibur; saveDay(curY,curM,d,data); render(); setTimeout(()=>{ let el=document.getElementById('day-'+d); if(el){ el.scrollIntoView({behavior:'smooth',block:'center'}); if(el.dataset.open!=='1'){ let b=el.querySelector('[data-expand]'); b.click(); } } },50); }
+function updateDraft(d,field,val){ let data=getData(curY,curM,d); data[field]=val; saveDay(curY,curM,d,data); let el=document.getElementById('day-'+d); if(el){ let laba=labaFor(data); let box=el.querySelector('.bg-gray-50'); if(box){ box.innerHTML='<div class="flex justify-between"><span>Biaya Cas</span><span>'+formatRp(parseNum(data.kwh)*TARIF_KWH)+'</span></div><div class="flex justify-between"><span>Sewa</span><span>'+formatRp(sewaFor(data))+'</span></div><div class="flex justify-between font-bold pt-1 border-t"><span>Preview</span><span>'+formatRp(laba)+'</span></div>'; } } }
+function toggleApply(d){ let data=getData(curY,curM,d); data.applied=!data.applied; saveDay(curY,curM,d,data); render(); if(data.applied) window.scrollTo({top:0,behavior:'smooth'}); showToast(data.applied?'Disimpan ke Dashboard':'Apply dibatalkan'); }
+
+function closeModal(id){ document.getElementById(id).classList.add('hidden'); }
+function openExport(){ let txt=JSON.stringify({budget:db, exportedAt:new Date().toISOString()}, null, 2); document.getElementById('exportText').value=txt; document.getElementById('exportMsg').textContent=''; document.getElementById('exportModal').classList.remove('hidden'); }
+function copyExport(){ let v=document.getElementById('exportText').value; if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(v).then(()=>{ document.getElementById('exportMsg').textContent='JSON tersalin!'; showToast('JSON tersalin'); }).catch(()=>fallbackCopy()); } else fallbackCopy(); }
+function fallbackCopy(){ let ta=document.getElementById('exportText'); ta.select(); try{ document.execCommand('copy'); document.getElementById('exportMsg').textContent='JSON tersalin!'; }catch(e){ document.getElementById('exportMsg').textContent='Gagal salin, blok manual teksnya.'; } }
+function downloadExport(){ let v=document.getElementById('exportText').value; try{ let blob=new Blob([v],{type:'application/json'}); let a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='budget-track-backup-'+curY+'-'+(curM+1)+'.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); document.getElementById('exportMsg').textContent='File diunduh.'; }catch(e){ document.getElementById('exportMsg').textContent='Download ke-block, pakai Salin JSON.'; } }
+function openImport(){ document.getElementById('importText').value=''; document.getElementById('importInfo').textContent=''; document.getElementById('importMsg').textContent=''; document.getElementById('importMsg').className='text-[12px] font-bold mt-2'; document.getElementById('importModal').classList.remove('hidden'); }
+function readImportFile(e){ let f=e.target.files[0]; if(!f) return; let r=new FileReader(); r.onload=()=>{ document.getElementById('importText').value=r.result; try{ let p=JSON.parse(r.result); let b=p.budget||p; document.getElementById('importInfo').textContent='File berisi '+Object.keys(b).length+' bulan. Klik Ya, timpa untuk lanjut.'; }catch(err){ document.getElementById('importInfo').textContent='File tidak bisa dibaca.'; } }; r.readAsText(f); }
+function doImport(){
+  let txt=document.getElementById('importText').value.trim();
+  if(!txt){ let m=document.getElementById('importMsg'); m.textContent='Paste JSON dulu atau pilih file.'; m.className='text-[12px] font-bold mt-2 text-red-600'; return; }
+  let parsed; try{ parsed=JSON.parse(txt); }catch(e){ let m=document.getElementById('importMsg'); m.textContent='File tidak valid: JSON rusak.'; m.className='text-[12px] font-bold mt-2 text-red-600'; return; }
+  let newDb=parsed.budget||parsed;
+  if(typeof newDb!=='object'||newDb===null||Array.isArray(newDb)){ let m=document.getElementById('importMsg'); m.textContent='Format salah, harus object budget.'; m.className='text-[12px] font-bold mt-2 text-red-600'; return; }
+  if(!confirm('Timpa semua data dengan backup ini?')) return;
+  // langsung timpa, tanpa server, tanpa loading
+  db=newDb;
+  try{ localStorage.setItem('grabBudget', JSON.stringify(db)); }catch(e){}
+  closeModal('importModal');
+  render();
+  showToast('Import berhasil');
+}
+applyTheme(); render();
+</script>
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js').then(function(reg){ console.log('SW ok'); }).catch(function(e){ console.log('SW gagal', e); });
+  });
+}
+</script>
+</body>
+</html>
